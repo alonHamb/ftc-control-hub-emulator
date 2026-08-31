@@ -16,30 +16,31 @@ annotation class RobotConfigDsl
  */
 @RobotConfigDsl
 open class HubDeviceBuilder internal constructor(private val hub: HubId) {
-    internal val devices = mutableListOf<ConfiguredDevice>()
 
-    fun motor(name: String, port: Int) = device("Motor", name, port = port)
-    fun servo(name: String, port: Int) = device("Servo", name, port = port)
-    fun crServo(name: String, port: Int) = device("CRServo", name, port = port)
-    fun touchSensor(name: String, port: Int) = device("TouchSensor", name, port = port)
-    fun digitalChannel(name: String, port: Int) = device("DigitalChannel", name, port = port)
-    fun analogInput(name: String, port: Int) = device("AnalogInput", name, port = port)
+	internal val devices = mutableListOf<ConfiguredDevice>()
 
-    /** [tagName] defaults to REV's own embedded IMU; pass e.g. `"AdafruitBNO055IMU"` for a different one. */
-    fun imu(name: String, bus: Int, tagName: String = "LynxEmbeddedIMU") = device(tagName, name, bus = bus)
+	fun motor(name: String, port: Int) = device("Motor", name, port = port)
+	fun servo(name: String, port: Int) = device("Servo", name, port = port)
+	fun crServo(name: String, port: Int) = device("CRServo", name, port = port)
+	fun touchSensor(name: String, port: Int) = device("TouchSensor", name, port = port)
+	fun digitalChannel(name: String, port: Int) = device("DigitalChannel", name, port = port)
+	fun analogInput(name: String, port: Int) = device("AnalogInput", name, port = port)
 
-    /**
-     * Any other I2C sensor -- a color/distance/compass sensor, or anything a vendor ships next.
-     * [i2cAddress] is optional -- pass it (e.g. `0x3c`) if your adapter needs to see the device's
-     * real I2C address on `SimI2cDevice.i2cAddress`; most adapters don't need it.
-     */
-    fun i2cDevice(tagName: String, name: String, bus: Int, i2cAddress: Int? = null) =
-        device(tagName, name, bus = bus, i2cAddress = i2cAddress)
+	/** [tagName] defaults to REV's own embedded IMU; pass e.g. `"AdafruitBNO055IMU"` for a different one. */
+	fun imu(name: String, bus: Int, tagName: String = "LynxEmbeddedIMU") = device(tagName, name, bus = bus)
 
-    /** The escape hatch every named function above is built on -- use this for any tag they don't cover. */
-    fun device(tagName: String, name: String, port: Int? = null, bus: Int? = null, i2cAddress: Int? = null) {
-        devices += ConfiguredDevice(tagName, name, hub, port, bus, i2cAddress)
-    }
+	/**
+	 * Any other I2C sensor -- a color/distance/compass sensor, or anything a vendor ships next.
+	 * [i2cAddress] is optional -- pass it (e.g. `0x3c`) if your adapter needs to see the device's
+	 * real I2C address on `SimI2cDevice.i2cAddress`; most adapters don't need it.
+	 */
+	fun i2cDevice(tagName: String, name: String, bus: Int, i2cAddress: Int? = null) =
+		device(tagName, name, bus = bus, i2cAddress = i2cAddress)
+
+	/** The escape hatch every named function above is built on -- use this for any tag they don't cover. */
+	fun device(tagName: String, name: String, port: Int? = null, bus: Int? = null, i2cAddress: Int? = null) {
+		devices += ConfiguredDevice(tagName, name, hub, port, bus, i2cAddress)
+	}
 }
 
 /**
@@ -51,15 +52,16 @@ open class HubDeviceBuilder internal constructor(private val hub: HubId) {
  */
 @RobotConfigDsl
 class ServoHubBuilder internal constructor() {
-    internal val devices = mutableListOf<ConfiguredDevice>()
 
-    fun servo(name: String, port: Int) {
-        devices += ConfiguredDevice("Servo", name, HubId.SERVO_HUB, port, bus = null)
-    }
+	internal val devices = mutableListOf<ConfiguredDevice>()
 
-    fun crServo(name: String, port: Int) {
-        devices += ConfiguredDevice("CRServo", name, HubId.SERVO_HUB, port, bus = null)
-    }
+	fun servo(name: String, port: Int) {
+		devices += ConfiguredDevice("Servo", name, HubId.SERVO_HUB, port, bus = null)
+	}
+
+	fun crServo(name: String, port: Int) {
+		devices += ConfiguredDevice("CRServo", name, HubId.SERVO_HUB, port, bus = null)
+	}
 }
 
 /**
@@ -70,31 +72,32 @@ class ServoHubBuilder internal constructor() {
  * [buildSimulatedRobot] to use it in the emulator directly, with no XML step at all.
  */
 @RobotConfigDsl
-class RobotConfigBuilder internal constructor() : HubDeviceBuilder(HubId.CONTROL) {
-    private var expansionDevices: List<ConfiguredDevice> = emptyList()
-    private var servoHubDevices: List<ConfiguredDevice> = emptyList()
-    private val webcams = mutableListOf<ConfiguredWebcam>()
-    private val usbSerialDevices = mutableListOf<ConfiguredUsbSerialDevice>()
+class RobotConfigBuilder internal constructor() : HubDeviceBuilder(HubId.CONTROL_HUB) {
 
-    fun expansionHub(block: HubDeviceBuilder.() -> Unit) {
-        expansionDevices = HubDeviceBuilder(HubId.EXPANSION).apply(block).devices
-    }
+	private var expansionHubDevices: List<ConfiguredDevice> = emptyList()
+	private var servoHubDevices: List<ConfiguredDevice> = emptyList()
+	private val webcams = mutableListOf<ConfiguredWebcam>()
+	private val usbSerialDevices = mutableListOf<ConfiguredUsbSerialDevice>()
 
-    /** A REV Servo Hub -- its own module with 6 servo ports, not devices wired to Control/Expansion Hub. */
-    fun servoHub(block: ServoHubBuilder.() -> Unit) {
-        servoHubDevices = ServoHubBuilder().apply(block).devices
-    }
+	fun expansionHub(block: HubDeviceBuilder.() -> Unit) {
+		expansionHubDevices = HubDeviceBuilder(HubId.EXPANSION_HUB).apply(block).devices
+	}
 
-    fun webcam(name: String, serialNumber: String? = null) {
-        webcams += ConfiguredWebcam(name, serialNumber)
-    }
+	/** A REV Servo Hub -- its own module with 6 servo ports, not devices wired to Control/Expansion Hub. */
+	fun servoHub(block: ServoHubBuilder.() -> Unit) {
+		servoHubDevices = ServoHubBuilder().apply(block).devices
+	}
 
-    /** A generic USB-serial peripheral -- see [ConfiguredUsbSerialDevice]. */
-    fun usbSerialDevice(name: String, serialNumber: String? = null) {
-        usbSerialDevices += ConfiguredUsbSerialDevice(name, serialNumber)
-    }
+	fun webcam(name: String, serialNumber: String? = null) {
+		webcams += ConfiguredWebcam(name, serialNumber)
+	}
 
-    internal fun build(): RobotConfig = RobotConfig(devices + expansionDevices + servoHubDevices, webcams, usbSerialDevices)
+	/** A generic USB-serial peripheral -- see [ConfiguredUsbSerialDevice]. */
+	fun usbSerialDevice(name: String, serialNumber: String? = null) {
+		usbSerialDevices += ConfiguredUsbSerialDevice(name, serialNumber)
+	}
+
+	internal fun build(): RobotConfig = RobotConfig(devices + expansionHubDevices + servoHubDevices, webcams, usbSerialDevices)
 }
 
 /**

@@ -13,13 +13,16 @@ private const val DT = 0.02 // 50 Hz, matching a real update loop
 private const val HALF_FIELD = 3657.6 / 2.0 // MecanumRobot's default fieldSizeMm
 private const val HALF_FOOTPRINT = 457.2 / 2.0 // MecanumGeometry's default robot length/width
 
-private fun motor(index: Int) = SimMotor(PortId(HubId.CONTROL, PortType.MOTOR, index), "motor $index")
+private fun motor(index: Int) = SimMotor(PortId(HubId.CONTROL_HUB, PortType.MOTOR, index), "motor $index")
 
 class MecanumRobotFieldClampTest {
 
     @Test
     fun `driving straight for a long time stops the robot at the field wall, not past it`() {
-        val fl = motor(0); val fr = motor(1); val bl = motor(2); val br = motor(3)
+        val fl = motor(0)
+        val fr = motor(1)
+        val bl = motor(2)
+        val br = motor(3)
         val robot = MecanumRobot(fl, fr, bl, br)
 
         listOf(fl, fr, bl, br).forEach { it.setPower(1.0) }
@@ -34,7 +37,10 @@ class MecanumRobotFieldClampTest {
 
     @Test
     fun `a robot driving in diagonally reaches the wall sooner than one driving straight, because its rotated footprint is wider`() {
-        val fl = motor(0); val fr = motor(1); val bl = motor(2); val br = motor(3)
+        val fl = motor(0)
+        val fr = motor(1)
+        val bl = motor(2)
+        val br = motor(3)
         val robot = MecanumRobot(fl, fr, bl, br)
         robot.resetPose(Pose(0.0, 0.0, PI / 4)) // 45 degrees
 
@@ -56,7 +62,10 @@ class MecanumRobotFieldClampTest {
 
     @Test
     fun `pinning the chassis against a wall looks like wheel slip -- the motor keeps advancing while the pose doesn't`() {
-        val fl = motor(0); val fr = motor(1); val bl = motor(2); val br = motor(3)
+        val fl = motor(0)
+        val fr = motor(1)
+        val bl = motor(2)
+        val br = motor(3)
         val robot = MecanumRobot(fl, fr, bl, br)
         robot.resetPose(Pose(HALF_FIELD - HALF_FOOTPRINT, 0.0, 0.0)) // already pinned against +x wall
 
@@ -75,7 +84,10 @@ class MecanumRobotFieldClampTest {
 
     @Test
     fun `x and y clamp independently, so the robot can slide along a wall it's pinned against`() {
-        val fl = motor(0); val fr = motor(1); val bl = motor(2); val br = motor(3)
+        val fl = motor(0)
+        val fr = motor(1)
+        val bl = motor(2)
+        val br = motor(3)
         val robot = MecanumRobot(fl, fr, bl, br)
         robot.resetPose(Pose(HALF_FIELD - HALF_FOOTPRINT, 0.0, 0.0)) // pinned against +x wall
 

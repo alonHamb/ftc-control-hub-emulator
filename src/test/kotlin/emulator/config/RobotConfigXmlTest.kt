@@ -45,12 +45,12 @@ class RobotConfigXmlTest {
 
         val leftFront = config.devices.single { it.name == "left_front_drive" }
         assertEquals("Motor", leftFront.tagName)
-        assertEquals(HubId.CONTROL, leftFront.hub)
+        assertEquals(HubId.CONTROL_HUB, leftFront.hub)
         assertEquals(0, leftFront.port)
         assertNull(leftFront.bus)
 
         val armMotor = config.devices.single { it.name == "arm_motor" }
-        assertEquals(HubId.EXPANSION, armMotor.hub)
+        assertEquals(HubId.EXPANSION_HUB, armMotor.hub)
 
         val imu = config.devices.single { it.name == "imu" }
         assertEquals(1, imu.bus)

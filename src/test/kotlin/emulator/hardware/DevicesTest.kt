@@ -9,7 +9,7 @@ import org.junit.Test
 class SimI2cDeviceTest {
 
     private fun device(i2cAddress: Int = 0x3c) =
-        SimI2cDevice(PortId(HubId.CONTROL, PortType.I2C, 0), "sensor", i2cAddress)
+        SimI2cDevice(PortId(HubId.CONTROL_HUB, PortType.I2C, 0), "sensor", i2cAddress)
 
     @Test
     fun `writeRegister then readRegister returns the written bytes`() {
@@ -57,7 +57,7 @@ class SimI2cDeviceTest {
 
     @Test
     fun `i2cAddress defaults to zero when not specified`() {
-        val sensor = SimI2cDevice(PortId(HubId.CONTROL, PortType.I2C, 0), "sensor")
+        val sensor = SimI2cDevice(PortId(HubId.CONTROL_HUB, PortType.I2C, 0), "sensor")
 
         assertEquals(0x00, sensor.i2cAddress)
     }

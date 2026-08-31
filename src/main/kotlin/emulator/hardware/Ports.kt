@@ -6,8 +6,8 @@ package emulator.hardware
  * the Control/Expansion Hub's own servo ports) rather than a device wired to one of them.
  */
 enum class HubId(val label: String) {
-    CONTROL("Control Hub"),
-    EXPANSION("Expansion Hub"),
+    CONTROL_HUB("Control Hub"),
+    EXPANSION_HUB("Expansion Hub"),
     SERVO_HUB("REV Servo Hub")
 }
 

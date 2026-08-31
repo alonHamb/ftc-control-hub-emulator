@@ -21,12 +21,12 @@ import kotlin.math.abs
  * OpMode lifecycle.
  */
 fun main() {
-    val frontLeft = SimMotor(PortId(HubId.CONTROL, PortType.MOTOR, 0), "front left motor")
-    val frontRight = SimMotor(PortId(HubId.CONTROL, PortType.MOTOR, 1), "front right motor")
-    val backLeft = SimMotor(PortId(HubId.CONTROL, PortType.MOTOR, 2), "back left motor")
-    val backRight = SimMotor(PortId(HubId.CONTROL, PortType.MOTOR, 3), "back right motor")
-    val claw = SimServo(PortId(HubId.CONTROL, PortType.SERVO, 0), "claw servo")
-    val colorSensor = SimI2cDevice(PortId(HubId.CONTROL, PortType.I2C, 0), "color sensor", i2cAddress = 0x3c)
+    val frontLeft = SimMotor(PortId(HubId.CONTROL_HUB, PortType.MOTOR, 0), "front left motor")
+    val frontRight = SimMotor(PortId(HubId.CONTROL_HUB, PortType.MOTOR, 1), "front right motor")
+    val backLeft = SimMotor(PortId(HubId.CONTROL_HUB, PortType.MOTOR, 2), "back left motor")
+    val backRight = SimMotor(PortId(HubId.CONTROL_HUB, PortType.MOTOR, 3), "back right motor")
+    val claw = SimServo(PortId(HubId.CONTROL_HUB, PortType.SERVO, 0), "claw servo")
+    val colorSensor = SimI2cDevice(PortId(HubId.CONTROL_HUB, PortType.I2C, 0), "color sensor", i2cAddress = 0x3c)
     val webcam = SimWebcam("Webcam 1", serialNumber = "A1B2C3D4")
     val motors = listOf(frontLeft, frontRight, backLeft, backRight)
     val devices = motors + claw + colorSensor
@@ -38,12 +38,12 @@ fun main() {
     var clawOpen = false
 
     val portRows = listOf(
-        PortRowView(HubId.CONTROL.label, PortType.MOTOR.label, 0, frontLeft.name) { frontLeft.activitySummary() },
-        PortRowView(HubId.CONTROL.label, PortType.MOTOR.label, 1, frontRight.name) { frontRight.activitySummary() },
-        PortRowView(HubId.CONTROL.label, PortType.MOTOR.label, 2, backLeft.name) { backLeft.activitySummary() },
-        PortRowView(HubId.CONTROL.label, PortType.MOTOR.label, 3, backRight.name) { backRight.activitySummary() },
-        PortRowView(HubId.CONTROL.label, PortType.SERVO.label, 0, claw.name) { claw.activitySummary() },
-        PortRowView(HubId.CONTROL.label, PortType.I2C.label, 0, colorSensor.name) { colorSensor.activitySummary() },
+        PortRowView(HubId.CONTROL_HUB.label, PortType.MOTOR.label, 0, frontLeft.name) { frontLeft.activitySummary() },
+        PortRowView(HubId.CONTROL_HUB.label, PortType.MOTOR.label, 1, frontRight.name) { frontRight.activitySummary() },
+        PortRowView(HubId.CONTROL_HUB.label, PortType.MOTOR.label, 2, backLeft.name) { backLeft.activitySummary() },
+        PortRowView(HubId.CONTROL_HUB.label, PortType.MOTOR.label, 3, backRight.name) { backRight.activitySummary() },
+        PortRowView(HubId.CONTROL_HUB.label, PortType.SERVO.label, 0, claw.name) { claw.activitySummary() },
+        PortRowView(HubId.CONTROL_HUB.label, PortType.I2C.label, 0, colorSensor.name) { colorSensor.activitySummary() },
         PortRowView("USB", "Webcam", 0, webcam.name) { webcam.activitySummary() }
     )
 

@@ -37,11 +37,11 @@ class RobotConfigDslTest {
 
         val leftFront = config.devices.single { it.name == "left_front_drive" }
         assertEquals("Motor", leftFront.tagName)
-        assertEquals(HubId.CONTROL, leftFront.hub)
+        assertEquals(HubId.CONTROL_HUB, leftFront.hub)
         assertEquals(0, leftFront.port)
 
         val armMotor = config.devices.single { it.name == "arm_motor" }
-        assertEquals(HubId.EXPANSION, armMotor.hub)
+        assertEquals(HubId.EXPANSION_HUB, armMotor.hub)
 
         val mystery = config.devices.single { it.name == "mystery_i2c" }
         assertEquals("SomeBrandNewSensorNobodyHasHeardOf", mystery.tagName)

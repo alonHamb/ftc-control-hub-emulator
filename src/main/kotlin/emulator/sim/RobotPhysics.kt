@@ -17,21 +17,23 @@ data class Pose(val x: Double, val y: Double, val headingRad: Double)
  * with what's drawn on screen.
  */
 data class MecanumGeometry(
-    val trackWidthMm: Double = 304.8,
-    val wheelBaseMm: Double = 304.8,
-    val wheelRadiusMm: Double = 48.0, // 96mm mecanum wheel
-    val robotLengthMm: Double = 457.2,
-    val robotWidthMm: Double = 457.2
+	val trackWidthMm: Double = 304.8,
+	val wheelBaseMm: Double = 304.8,
+	val wheelRadiusMm: Double = 48.0, // 96mm mecanum wheel
+
+	val robotLengthMm: Double = 457.2,
+	val robotWidthMm: Double = 457.2
 ) {
-    /** Effective lever arm from robot center to a wheel's contact patch, for the rotation term. */
-    val rotationRadiusMm get() = trackWidthMm / 2.0 + wheelBaseMm / 2.0
+
+	/** Effective lever arm from robot center to a wheel's contact patch, for the rotation term. */
+	val rotationRadiusMm get() = trackWidthMm / 2.0 + wheelBaseMm / 2.0
 }
 
 private fun wrapAngle(radians: Double): Double {
-    var a = radians % (2 * PI)
-    if (a > PI) a -= 2 * PI
-    if (a < -PI) a += 2 * PI
-    return a
+	var a = radians % (2 * PI)
+	if (a > PI) a -= 2 * PI
+	if (a < -PI) a += 2 * PI
+	return a
 }
 
 /**
@@ -51,68 +53,69 @@ private fun wrapAngle(radians: Double): Double {
  * is blocked.
  */
 class MecanumRobot(
-    private val frontLeft: SimMotor,
-    private val frontRight: SimMotor,
-    private val backLeft: SimMotor,
-    private val backRight: SimMotor,
-    private val geometry: MecanumGeometry = MecanumGeometry(),
-    private val fieldSizeMm: Double = 3657.6,
-    private val onPoseUpdated: ((Pose) -> Unit)? = null
+	private val frontLeft: SimMotor,
+	private val frontRight: SimMotor,
+	private val backLeft: SimMotor,
+	private val backRight: SimMotor,
+	private val geometry: MecanumGeometry = MecanumGeometry(),
+	private val fieldSizeMm: Double = 3657.6,
+	private val onPoseUpdated: ((Pose) -> Unit)? = null
 ) {
-    var pose: Pose = Pose(0.0, 0.0, 0.0)
-        private set
 
-    private fun linearMmPerSec(motor: SimMotor): Double =
-        (motor.getVelocity() / motor.ticksPerRev) * 2 * PI * geometry.wheelRadiusMm
+	var pose: Pose = Pose(0.0, 0.0, 0.0)
+		private set
 
-    fun resetPose(newPose: Pose) {
-        pose = clampToField(newPose)
-    }
+	private fun linearMmPerSec(motor: SimMotor): Double =
+		(motor.getVelocity() / motor.ticksPerRev) * 2 * PI * geometry.wheelRadiusMm
 
-    /**
-     * Clamps x and y independently (rather than the whole pose as one unit) so a robot driving
-     * into a corner keeps sliding along whichever wall it's still clear of, instead of stopping
-     * dead the instant either axis touches a wall.
-     */
-    private fun clampToField(candidate: Pose): Pose {
-        val halfField = fieldSizeMm / 2.0
-        val cosAbs = abs(cos(candidate.headingRad))
-        val sinAbs = abs(sin(candidate.headingRad))
-        val halfLength = geometry.robotLengthMm / 2.0
-        val halfWidth = geometry.robotWidthMm / 2.0
-        val halfExtentX = halfLength * cosAbs + halfWidth * sinAbs
-        val halfExtentY = halfLength * sinAbs + halfWidth * cosAbs
+	fun resetPose(newPose: Pose) {
+		pose = clampToField(newPose)
+	}
 
-        return Pose(
-            candidate.x.coerceIn(-halfField + halfExtentX, halfField - halfExtentX),
-            candidate.y.coerceIn(-halfField + halfExtentY, halfField - halfExtentY),
-            candidate.headingRad
-        )
-    }
+	/**
+	 * Clamps x and y independently (rather than the whole pose as one unit) so a robot driving
+	 * into a corner keeps sliding along whichever wall it's still clear of, instead of stopping
+	 * dead the instant either axis touches a wall.
+	 */
+	private fun clampToField(candidate: Pose): Pose {
+		val halfField = fieldSizeMm / 2.0
+		val cosAbs = abs(cos(candidate.headingRad))
+		val sinAbs = abs(sin(candidate.headingRad))
+		val halfLength = geometry.robotLengthMm / 2.0
+		val halfWidth = geometry.robotWidthMm / 2.0
+		val halfExtentX = halfLength * cosAbs + halfWidth * sinAbs
+		val halfExtentY = halfLength * sinAbs + halfWidth * cosAbs
 
-    fun update(dt: Double) {
-        val vFL = linearMmPerSec(frontLeft)
-        val vFR = linearMmPerSec(frontRight)
-        val vBL = linearMmPerSec(backLeft)
-        val vBR = linearMmPerSec(backRight)
+		return Pose(
+			candidate.x.coerceIn(-halfField + halfExtentX, halfField - halfExtentX),
+			candidate.y.coerceIn(-halfField + halfExtentY, halfField - halfExtentY),
+			candidate.headingRad
+		)
+	}
 
-        // Standard mecanum forward kinematics (robot-relative velocities from wheel speeds).
-        val vx = (vFL + vFR + vBL + vBR) / 4.0
-        val vy = (-vFL + vFR + vBL - vBR) / 4.0
-        val omega = (-vFL + vFR - vBL + vBR) / (4.0 * geometry.rotationRadiusMm)
+	fun update(dt: Double) {
+		val vFL = linearMmPerSec(frontLeft)
+		val vFR = linearMmPerSec(frontRight)
+		val vBL = linearMmPerSec(backLeft)
+		val vBR = linearMmPerSec(backRight)
 
-        val heading = pose.headingRad
-        val fieldVx = vx * cos(heading) - vy * sin(heading)
-        val fieldVy = vx * sin(heading) + vy * cos(heading)
+		// Standard mecanum forward kinematics (robot-relative velocities from wheel speeds).
+		val vx = (vFL + vFR + vBL + vBR) / 4.0
+		val vy = (-vFL + vFR + vBL - vBR) / 4.0
+		val omega = (-vFL + vFR - vBL + vBR) / (4.0 * geometry.rotationRadiusMm)
 
-        pose = clampToField(
-            Pose(
-                pose.x + fieldVx * dt,
-                pose.y + fieldVy * dt,
-                wrapAngle(heading + omega * dt)
-            )
-        )
+		val heading = pose.headingRad
+		val fieldVx = vx * cos(heading) - vy * sin(heading)
+		val fieldVy = vx * sin(heading) + vy * cos(heading)
 
-        onPoseUpdated?.invoke(pose)
-    }
+		pose = clampToField(
+			Pose(
+				pose.x + fieldVx * dt,
+				pose.y + fieldVy * dt,
+				wrapAngle(heading + omega * dt)
+			)
+		)
+
+		onPoseUpdated?.invoke(pose)
+	}
 }

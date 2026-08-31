@@ -15,10 +15,10 @@ import emulator.hardware.SimUsbSerialDevice
 import emulator.hardware.SimWebcam
 import emulator.ui.PortRowView
 import org.w3c.dom.Element
+import org.xml.sax.InputSource
 import java.io.File
 import java.io.StringReader
 import javax.xml.parsers.DocumentBuilderFactory
-import org.xml.sax.InputSource
 
 /**
  * One non-webcam device entry parsed out of a hardware configuration XML file -- an FTC config's
@@ -29,12 +29,12 @@ import org.xml.sax.InputSource
  * optional `I2cAddress` attribute (hex like `"0x3c"` or decimal) some I2C device tags carry.
  */
 data class ConfiguredDevice(
-    val tagName: String,
-    val name: String,
-    val hub: HubId,
-    val port: Int?,
-    val bus: Int?,
-    val i2cAddress: Int? = null
+	val tagName: String,
+	val name: String,
+	val hub: HubId,
+	val port: Int?,
+	val bus: Int?,
+	val i2cAddress: Int? = null
 )
 
 /** A `<Webcam>` entry -- a USB device with no hub port, so it's tracked separately from everything else. */
@@ -54,100 +54,97 @@ data class ConfiguredUsbSerialDevice(val name: String, val serialNumber: String?
  * [buildSimulatedRobot] to turn it into ready-to-use simulated devices.
  */
 data class RobotConfig(
-    val devices: List<ConfiguredDevice>,
-    val webcams: List<ConfiguredWebcam>,
-    val usbSerialDevices: List<ConfiguredUsbSerialDevice> = emptyList()
+	val devices: List<ConfiguredDevice>,
+	val webcams: List<ConfiguredWebcam>,
+	val usbSerialDevices: List<ConfiguredUsbSerialDevice> = emptyList()
 )
-
-/** A REV Control Hub's own embedded `LynxModule` is always configured at this address. */
-internal const val CONTROL_HUB_MODULE_PORT = "173"
 
 /**
  * Parses an FTC hardware configuration XML file's text into a [RobotConfig]. Every `<LynxModule>`
  * in the file becomes a hub (the one at the fixed embedded address [CONTROL_HUB_MODULE_PORT] is
- * [HubId.CONTROL], every other one is treated as [HubId.EXPANSION] -- FTC only supports one of
+ * [HubId.CONTROL_HUB], every other one is treated as [HubId.EXPANSION_HUB] -- FTC only supports one of
  * each), and every element nested directly inside it becomes one [ConfiguredDevice], regardless of
  * whether this library recognizes its tag name -- see [buildSimulatedRobot] for what happens next.
  */
 fun parseRobotConfigXml(xml: String): RobotConfig {
-    val factory = DocumentBuilderFactory.newInstance().apply {
-        // These are your own robot's config, not untrusted input, but there's no reason a hardware
-        // config file should ever need to declare a DOCTYPE or pull in an external entity.
-        setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-        isExpandEntityReferences = false
-    }
-    val document = factory.newDocumentBuilder().parse(InputSource(StringReader(xml)))
-    document.documentElement.normalize()
+	val factory = DocumentBuilderFactory.newInstance().apply {
+		// These are your own robot's config, not untrusted input, but there's no reason a hardware
+		// config file should ever need to declare a DOCTYPE or pull in an external entity.
+		setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+		isExpandEntityReferences = false
+	}
+	val document = factory.newDocumentBuilder().parse(InputSource(StringReader(xml)))
+	document.documentElement.normalize()
 
-    fun Element.attr(attrName: String): String? = if (hasAttribute(attrName)) getAttribute(attrName) else null
+	fun Element.attr(attrName: String): String? = if (hasAttribute(attrName)) getAttribute(attrName) else null
 
-    // Accepts the hex form REV Hardware Client writes ("0x3c") as well as a plain decimal string.
-    fun parseI2cAddress(raw: String?): Int? = raw?.let {
-        if (it.startsWith("0x", ignoreCase = true)) it.substring(2).toIntOrNull(16) else it.toIntOrNull()
-    }
+	// Accepts the hex form REV Hardware Client writes ("0x3c") as well as a plain decimal string.
+	fun parseI2cAddress(raw: String?): Int? = raw?.let {
+		if (it.startsWith("0x", ignoreCase = true)) it.substring(2).toIntOrNull(16) else it.toIntOrNull()
+	}
 
-    val devices = mutableListOf<ConfiguredDevice>()
-    val moduleNodes = document.getElementsByTagName("LynxModule")
-    for (m in 0 until moduleNodes.length) {
-        val module = moduleNodes.item(m) as? Element ?: continue
-        val hub = if (module.attr("port") == CONTROL_HUB_MODULE_PORT) HubId.CONTROL else HubId.EXPANSION
+	val devices = mutableListOf<ConfiguredDevice>()
+	val moduleNodes = document.getElementsByTagName("LynxModule")
+	for (m in 0 until moduleNodes.length) {
+		val module = moduleNodes.item(m) as? Element ?: continue
+		val hub = if (module.attr("port") == CONTROL_HUB_MODULE_PORT) HubId.CONTROL_HUB else HubId.EXPANSION_HUB
 
-        val children = module.childNodes
-        for (c in 0 until children.length) {
-            val element = children.item(c) as? Element ?: continue
-            if (element.tagName == "RevRoboticsServoHub") continue // its own module, handled below
-            val name = element.attr("name") ?: continue
-            devices += ConfiguredDevice(
-                tagName = element.tagName,
-                name = name,
-                hub = hub,
-                port = element.attr("port")?.toIntOrNull(),
-                bus = element.attr("bus")?.toIntOrNull(),
-                i2cAddress = parseI2cAddress(element.attr("I2cAddress"))
-            )
-        }
-    }
+		val children = module.childNodes
+		for (c in 0 until children.length) {
+			val element = children.item(c) as? Element ?: continue
+			if (element.tagName == "RevRoboticsServoHub") continue // its own module, handled below
+			val name = element.attr("name") ?: continue
+			devices += ConfiguredDevice(
+				tagName = element.tagName,
+				name = name,
+				hub = hub,
+				port = element.attr("port")?.toIntOrNull(),
+				bus = element.attr("bus")?.toIntOrNull(),
+				i2cAddress = parseI2cAddress(element.attr("I2cAddress"))
+			)
+		}
+	}
 
-    // REV Servo Hub -- its own module with 6 servo ports, not a device wired to Control/Expansion
-    // Hub, even though REV Hardware Client can nest its element under one for wiring purposes. A
-    // Servo Hub has no motor/digital/analog/I2C ports on the real hardware, so any non-servo tag
-    // nested under it is dropped rather than misclassified onto a port type it doesn't have.
-    val servoHubNodes = document.getElementsByTagName("RevRoboticsServoHub")
-    for (s in 0 until servoHubNodes.length) {
-        val servoHub = servoHubNodes.item(s) as? Element ?: continue
-        val children = servoHub.childNodes
-        for (c in 0 until children.length) {
-            val element = children.item(c) as? Element ?: continue
-            if (element.tagName !in servoTags) continue // Servo Hub only has servo ports
-            val name = element.attr("name") ?: continue
-            devices += ConfiguredDevice(
-                tagName = element.tagName,
-                name = name,
-                hub = HubId.SERVO_HUB,
-                port = element.attr("port")?.toIntOrNull(),
-                bus = null,
-                i2cAddress = null
-            )
-        }
-    }
+	// REV Servo Hub -- its own module with 6 servo ports, not a device wired to Control/Expansion
+	// Hub, even though REV Hardware Client can nest its element under one for wiring purposes. A
+	// Servo Hub has no motor/digital/analog/I2C ports on the real hardware, so any non-servo tag
+	// nested under it is dropped rather than misclassified onto a port type it doesn't have.
+	val servoHubNodes = document.getElementsByTagName("RevRoboticsServoHub")
+	for (s in 0 until servoHubNodes.length) {
+		val servoHub = servoHubNodes.item(s) as? Element ?: continue
+		val children = servoHub.childNodes
+		for (c in 0 until children.length) {
+			val element = children.item(c) as? Element ?: continue
+			if (element.tagName !in servoTags) continue // Servo Hub only has servo ports
+			val name = element.attr("name") ?: continue
+			devices += ConfiguredDevice(
+				tagName = element.tagName,
+				name = name,
+				hub = HubId.SERVO_HUB,
+				port = element.attr("port")?.toIntOrNull(),
+				bus = null,
+				i2cAddress = null
+			)
+		}
+	}
 
-    val webcams = mutableListOf<ConfiguredWebcam>()
-    val webcamNodes = document.getElementsByTagName("Webcam")
-    for (w in 0 until webcamNodes.length) {
-        val element = webcamNodes.item(w) as? Element ?: continue
-        val name = element.attr("name") ?: continue
-        webcams += ConfiguredWebcam(name, element.attr("serialNumber"))
-    }
+	val webcams = mutableListOf<ConfiguredWebcam>()
+	val webcamNodes = document.getElementsByTagName("Webcam")
+	for (w in 0 until webcamNodes.length) {
+		val element = webcamNodes.item(w) as? Element ?: continue
+		val name = element.attr("name") ?: continue
+		webcams += ConfiguredWebcam(name, element.attr("serialNumber"))
+	}
 
-    val usbSerialDevices = mutableListOf<ConfiguredUsbSerialDevice>()
-    val usbDeviceNodes = document.getElementsByTagName("UsbDevice")
-    for (u in 0 until usbDeviceNodes.length) {
-        val element = usbDeviceNodes.item(u) as? Element ?: continue
-        val name = element.attr("name") ?: continue
-        usbSerialDevices += ConfiguredUsbSerialDevice(name, element.attr("serialNumber"))
-    }
+	val usbSerialDevices = mutableListOf<ConfiguredUsbSerialDevice>()
+	val usbDeviceNodes = document.getElementsByTagName("UsbDevice")
+	for (u in 0 until usbDeviceNodes.length) {
+		val element = usbDeviceNodes.item(u) as? Element ?: continue
+		val name = element.attr("name") ?: continue
+		usbSerialDevices += ConfiguredUsbSerialDevice(name, element.attr("serialNumber"))
+	}
 
-    return RobotConfig(devices, webcams, usbSerialDevices)
+	return RobotConfig(devices, webcams, usbSerialDevices)
 }
 
 /** Reads and parses [file] -- see [parseRobotConfigXml]. */
@@ -170,19 +167,19 @@ private val motorTags = setOf("Motor", "GoBILDA5202SeriesMotor", "RevRoboticsCor
 private val servoTags = setOf("Servo", "CRServo", "ContinuousRotationServo")
 private val imuTags = setOf("LynxEmbeddedIMU", "BNO055IMU", "AdafruitBNO055IMU", "IMU", "Rev9AxisImu", "AndyMarkIMU")
 private val digitalTags = setOf(
-    "TouchSensor", "RevTouchSensor", "DigitalChannel", "DigitalDevice", "REV_LED", "RevBlinkinLedDriver", "LimitSwitch"
+	"TouchSensor", "RevTouchSensor", "DigitalChannel", "DigitalDevice", "REV_LED", "RevBlinkinLedDriver", "LimitSwitch"
 )
 private val analogTags = setOf("AnalogInput", "OpticalDistanceSensor", "AnalogGyro", "PotentiometerSensor")
 
 private fun classify(device: ConfiguredDevice): DeviceCategory = when {
-    device.tagName in motorTags -> DeviceCategory.MOTOR
-    device.tagName in servoTags -> DeviceCategory.SERVO
-    device.tagName in imuTags -> DeviceCategory.IMU
-    device.bus != null -> DeviceCategory.I2C
-    device.tagName in digitalTags -> DeviceCategory.DIGITAL
-    device.tagName in analogTags -> DeviceCategory.ANALOG
-    device.port != null -> DeviceCategory.DIGITAL
-    else -> DeviceCategory.UNKNOWN
+	device.tagName in motorTags   -> DeviceCategory.MOTOR
+	device.tagName in servoTags   -> DeviceCategory.SERVO
+	device.tagName in imuTags     -> DeviceCategory.IMU
+	device.bus != null            -> DeviceCategory.I2C
+	device.tagName in digitalTags -> DeviceCategory.DIGITAL
+	device.tagName in analogTags  -> DeviceCategory.ANALOG
+	device.port != null           -> DeviceCategory.DIGITAL
+	else                          -> DeviceCategory.UNKNOWN
 }
 
 /**
@@ -196,35 +193,36 @@ private fun classify(device: ConfiguredDevice): DeviceCategory = when {
  * rather than assuming every device in your config file made it across.
  */
 class SimulatedRobot(
-    val motors: Map<String, SimMotor>,
-    val servos: Map<String, SimServo>,
-    val digitalDevices: Map<String, SimDigitalDevice>,
-    val analogDevices: Map<String, SimAnalogDevice>,
-    val imus: Map<String, SimImu>,
-    val i2cDevices: Map<String, SimI2cDevice>,
-    val webcams: Map<String, SimWebcam>,
-    val usbSerialDevices: Map<String, SimUsbSerialDevice>,
-    val unrecognized: List<ConfiguredDevice>
+	val motors: Map<String, SimMotor>,
+	val servos: Map<String, SimServo>,
+	val digitalDevices: Map<String, SimDigitalDevice>,
+	val analogDevices: Map<String, SimAnalogDevice>,
+	val imus: Map<String, SimImu>,
+	val i2cDevices: Map<String, SimI2cDevice>,
+	val webcams: Map<String, SimWebcam>,
+	val usbSerialDevices: Map<String, SimUsbSerialDevice>,
+	val unrecognized: List<ConfiguredDevice>
 ) {
-    /** Every simulated hub-port device -- everything except USB devices, which aren't on a hub port. */
-    val allDevices: List<SimDevice> =
-        motors.values + servos.values + digitalDevices.values + analogDevices.values + imus.values + i2cDevices.values
 
-    /** Every simulated USB device -- [webcams] plus [usbSerialDevices]. */
-    val allUsbDevices: List<SimUsbDevice> = webcams.values + usbSerialDevices.values
+	/** Every simulated hub-port device -- everything except USB devices, which aren't on a hub port. */
+	val allDevices: List<SimDevice> =
+		motors.values + servos.values + digitalDevices.values + analogDevices.values + imus.values + i2cDevices.values
 
-    /** Advances every device's dynamics by [dt] seconds -- call once per tick, same as calling [SimDevice.update] on each yourself. */
-    fun updateAll(dt: Double) = allDevices.forEach { it.update(dt) }
+	/** Every simulated USB device -- [webcams] plus [usbSerialDevices]. */
+	val allUsbDevices: List<SimUsbDevice> = webcams.values + usbSerialDevices.values
 
-    /** One [PortRowView] per device, ready to hand to `RunnerShellApp`'s `portRowsSupplier`. */
-    fun toPortRows(): List<PortRowView> = allDevices.map { device ->
-        PortRowView(device.port.hub.label, device.port.type.label, device.port.index, device.name) { device.activitySummary() }
-    }
+	/** Advances every device's dynamics by [dt] seconds -- call once per tick, same as calling [SimDevice.update] on each yourself. */
+	fun updateAll(dt: Double) = allDevices.forEach { it.update(dt) }
 
-    /** One [PortRowView] per USB device -- "USB" in place of a hub, and an index within [allUsbDevices] in place of a port. */
-    fun toUsbRows(): List<PortRowView> = allUsbDevices.mapIndexed { index, device ->
-        PortRowView("USB", device.type.label, index, device.name) { device.activitySummary() }
-    }
+	/** One [PortRowView] per device, ready to hand to `RunnerShellApp`'s `portRowsSupplier`. */
+	fun toPortRows(): List<PortRowView> = allDevices.map { device ->
+		PortRowView(device.port.hub.label, device.port.type.label, device.port.index, device.name) { device.activitySummary() }
+	}
+
+	/** One [PortRowView] per USB device -- "USB" in place of a hub, and an index within [allUsbDevices] in place of a port. */
+	fun toUsbRows(): List<PortRowView> = allUsbDevices.mapIndexed { index, device ->
+		PortRowView("USB", device.type.label, index, device.name) { device.activitySummary() }
+	}
 }
 
 /**
@@ -236,35 +234,36 @@ class SimulatedRobot(
  * config.
  */
 fun buildSimulatedRobot(config: RobotConfig): SimulatedRobot {
-    val motors = mutableMapOf<String, SimMotor>()
-    val servos = mutableMapOf<String, SimServo>()
-    val digitalDevices = mutableMapOf<String, SimDigitalDevice>()
-    val analogDevices = mutableMapOf<String, SimAnalogDevice>()
-    val imus = mutableMapOf<String, SimImu>()
-    val i2cDevices = mutableMapOf<String, SimI2cDevice>()
-    val unrecognized = mutableListOf<ConfiguredDevice>()
+	val motors = mutableMapOf<String, SimMotor>()
+	val servos = mutableMapOf<String, SimServo>()
+	val digitalDevices = mutableMapOf<String, SimDigitalDevice>()
+	val analogDevices = mutableMapOf<String, SimAnalogDevice>()
+	val imus = mutableMapOf<String, SimImu>()
+	val i2cDevices = mutableMapOf<String, SimI2cDevice>()
+	val unrecognized = mutableListOf<ConfiguredDevice>()
 
-    for (device in config.devices) {
-        val placed = runCatching {
-            when (classify(device)) {
-                DeviceCategory.MOTOR -> motors[device.name] = SimMotor(PortId(device.hub, PortType.MOTOR, device.port!!), device.name)
-                DeviceCategory.SERVO -> servos[device.name] = SimServo(PortId(device.hub, PortType.SERVO, device.port!!), device.name)
-                DeviceCategory.DIGITAL -> digitalDevices[device.name] = SimDigitalDevice(PortId(device.hub, PortType.DIGITAL, device.port!!), device.name)
-                DeviceCategory.ANALOG -> analogDevices[device.name] = SimAnalogDevice(PortId(device.hub, PortType.ANALOG, device.port!!), device.name)
-                DeviceCategory.IMU -> imus[device.name] = SimImu(PortId(device.hub, PortType.I2C, device.bus ?: device.port ?: 0), device.name)
-                DeviceCategory.I2C -> i2cDevices[device.name] = SimI2cDevice(
-                    PortId(device.hub, PortType.I2C, device.bus ?: device.port ?: 0),
-                    device.name,
-                    device.i2cAddress ?: 0x00
-                )
-                DeviceCategory.UNKNOWN -> error("no attribute this parser recognizes")
-            }
-        }.isSuccess
-        if (!placed) unrecognized += device
-    }
+	for (device in config.devices) {
+		val placed = runCatching {
+			when (classify(device)) {
+				DeviceCategory.MOTOR   -> motors[device.name] = SimMotor(PortId(device.hub, PortType.MOTOR, device.port!!), device.name)
+				DeviceCategory.SERVO   -> servos[device.name] = SimServo(PortId(device.hub, PortType.SERVO, device.port!!), device.name)
+				DeviceCategory.DIGITAL -> digitalDevices[device.name] = SimDigitalDevice(PortId(device.hub, PortType.DIGITAL, device.port!!), device.name)
+				DeviceCategory.ANALOG  -> analogDevices[device.name] = SimAnalogDevice(PortId(device.hub, PortType.ANALOG, device.port!!), device.name)
+				DeviceCategory.IMU     -> imus[device.name] = SimImu(PortId(device.hub, PortType.I2C, device.bus ?: device.port ?: 0), device.name)
+				DeviceCategory.I2C     -> i2cDevices[device.name] = SimI2cDevice(
+					PortId(device.hub, PortType.I2C, device.bus ?: device.port ?: 0),
+					device.name,
+					device.i2cAddress ?: 0x00
+				)
 
-    val webcams = config.webcams.associate { it.name to SimWebcam(it.name, it.serialNumber) }
-    val usbSerialDevices = config.usbSerialDevices.associate { it.name to SimUsbSerialDevice(it.name, it.serialNumber) }
+				DeviceCategory.UNKNOWN -> error("no attribute this parser recognizes")
+			}
+		}.isSuccess
+		if (!placed) unrecognized += device
+	}
 
-    return SimulatedRobot(motors, servos, digitalDevices, analogDevices, imus, i2cDevices, webcams, usbSerialDevices, unrecognized)
+	val webcams = config.webcams.associate { it.name to SimWebcam(it.name, it.serialNumber) }
+	val usbSerialDevices = config.usbSerialDevices.associate { it.name to SimUsbSerialDevice(it.name, it.serialNumber) }
+
+	return SimulatedRobot(motors, servos, digitalDevices, analogDevices, imus, i2cDevices, webcams, usbSerialDevices, unrecognized)
 }
